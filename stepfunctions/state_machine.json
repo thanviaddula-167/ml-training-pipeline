@@ -1,0 +1,46 @@
+{
+  "Comment": "ML Training Pipeline",
+  "StartAt": "StartTrainingJob",
+  "States": {
+    "StartTrainingJob": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sagemaker:createTrainingJob.sync:2",
+      "Parameters": {
+        "TrainingJobName.$": "States.Format('ml-job-{}', $$.Execution.Name)",
+        "AlgorithmSpecification": {
+          "TrainingImage": "325729007571.dkr.ecr.us-east-1.amazonaws.com/ml-training-pipeline:latest",
+          "TrainingInputMode": "File"
+        },
+        "RoleArn": "arn:aws:iam::325729007571:role/SageMaker-ExecutionRole",
+        "InputDataConfig": [
+          {
+            "ChannelName": "training",
+            "DataSource": {
+              "S3DataSource": {
+                "S3Uri.$": "States.Format('s3://{}/{}', $.bucket, $.key)",
+                "S3DataType": "S3Prefix"
+              }
+            }
+          }
+        ],
+        "OutputDataConfig": {
+          "S3OutputPath": "s3://ml-model-artifacts-325729007571/output/"
+        },
+        "ResourceConfig": {
+          "InstanceType": "ml.m5.large",
+          "InstanceCount": 1,
+          "VolumeSizeInGB": 10
+        },
+        "StoppingCondition": {
+          "MaxRuntimeInSeconds": 3600
+        }
+      },
+      "Next": "EvaluateModel"
+    },
+    "EvaluateModel": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:325729007571:function:ml-pipeline-evaluator",
+      "End": true
+    }
+  }
+}
